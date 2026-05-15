@@ -4,31 +4,32 @@ import java.util.*;
 import java.util.concurrent.*;
 
 // ForkJoin задача
-class CommonWordsTask extends RecursiveTask<Set<String>> {
+class SearchTask extends RecursiveTask<List<String>> {
 
-    private static final int THRESHOLD = 2;
+    private static final int THRESHOLD = 10;
 
     private List<String> documents;
+    private List<String> keywords;
 
-    public CommonWordsTask(List<String> documents) {
+    public SearchTask(List<String> documents, List<String> keywords) {
         this.documents = documents;
+        this.keywords = keywords;
     }
 
     @Override
-    protected Set<String> compute() {
+    protected List<String> compute() {
 
         if (documents.size() <= THRESHOLD) {
-            Set<String> result = null;
+            List<String> result = new ArrayList<>();
 
             for (String doc : documents) {
-                Set<String> words = new HashSet<>(
-                        Arrays.asList(doc.toLowerCase().split("\\W+"))
-                );
+                String lowerDoc = doc.toLowerCase();
 
-                if (result == null) {
-                    result = words;
-                } else {
-                    result.retainAll(words);
+                for (String key : keywords) {
+                    if (lowerDoc.contains(key.toLowerCase())) {
+                        result.add(doc);
+                        break;
+                    }
                 }
             }
 
@@ -37,16 +38,16 @@ class CommonWordsTask extends RecursiveTask<Set<String>> {
 
         int mid = documents.size() / 2;
 
-        CommonWordsTask left = new CommonWordsTask(
-                documents.subList(0, mid));
-        CommonWordsTask right = new CommonWordsTask(
-                documents.subList(mid, documents.size()));
+        SearchTask left = new SearchTask(
+                documents.subList(0, mid), keywords);
+        SearchTask right = new SearchTask(
+                documents.subList(mid, documents.size()), keywords);
 
         left.fork();
-        Set<String> rightResult = right.compute();
-        Set<String> leftResult = left.join();
+        List<String> rightResult = right.compute();
+        List<String> leftResult = left.join();
 
-        leftResult.retainAll(rightResult);
+        leftResult.addAll(rightResult);
         return leftResult;
     }
 }
@@ -54,18 +55,18 @@ class CommonWordsTask extends RecursiveTask<Set<String>> {
 // Основний клас
 public class Main {
 
-    public static Set<String> sequential(List<String> docs) {
-        Set<String> result = null;
+    public static List<String> sequential(List<String> docs, List<String> keys) {
+
+        List<String> result = new ArrayList<>();
 
         for (String doc : docs) {
-            Set<String> words = new HashSet<>(
-                    Arrays.asList(doc.toLowerCase().split("\\W+"))
-            );
+            String lowerDoc = doc.toLowerCase();
 
-            if (result == null) {
-                result = words;
-            } else {
-                result.retainAll(words);
+            for (String key : keys) {
+                if (lowerDoc.contains(key.toLowerCase())) {
+                    result.add(doc);
+                    break;
+                }
             }
         }
 
@@ -75,18 +76,25 @@ public class Main {
     public static void main(String[] args) {
 
         List<String> documents = List.of(
-                "Java is a programming language and platform",
-                "Java supports multithreading and concurrency",
-                "Concurrency in Java is powerful"
+                "Java is widely used in enterprise applications",
+                "Database systems store and manage data",
+                "Networks are essential for distributed systems",
+                "Cooking recipes and food blogs",
+                "Concurrency improves performance in modern systems",
+                "Travel and tourism information"
+        );
+
+        List<String> keywords = List.of(
+                "java", "data", "network", "database", "concurrency", "algorithm"
         );
 
         long t1 = System.nanoTime();
-        Set<String> seqResult = sequential(documents);
+        List<String> seqResult = sequential(documents, keywords);
         long t2 = System.nanoTime();
 
         ForkJoinPool pool = new ForkJoinPool();
         long t3 = System.nanoTime();
-        Set<String> fjResult = pool.invoke(new CommonWordsTask(documents));
+        List<String> fjResult = pool.invoke(new SearchTask(documents, keywords));
         long t4 = System.nanoTime();
 
         long seqTime = (t2 - t1) / 1_000_000;
